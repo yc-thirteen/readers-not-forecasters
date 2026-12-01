@@ -1,3 +1,5 @@
+<!-- SUPERSEDED (30 November 2026): the final paper is writeup/latex/paper_v2_edited.tex (edited by hand; build with latexmk -pdf paper_v2_edited.tex). This file and paper_v2.tex are the earlier draft and are not kept in sync. -->
+
 # Readers, Not Forecasters: A Decision Model's Strengths and Limits with Financial Text
 
 Mesha Patel and Yishan Chen, Business 35137, Autumn 2026

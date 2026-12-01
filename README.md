@@ -39,8 +39,9 @@ Python 3.11 or newer. `pip install -r requirements.txt`, plus `anthropic` for th
    `tenk.ask`, `tenk.analyze` and `tenk.extra`, in that order. ModernBERT: `python -m tenk.finetune_prep DIR`, then
    `bash scripts_local/run_tenk_finetune.sh` on a GPU with 12 GB or more, copy its `outputs/` to
    `results/tenk/finetune/`, and run `python -m tenk.finetune_analyze`.
-4. Paper. `python writeup/build_tables_figures.py --short`, then `python writeup/latex/build_tex.py --v2` and
-   `latexmk -pdf writeup/latex/paper_v2.tex`.
+4. Paper. `python writeup/build_tables_figures.py --short` for the tables and figures, then
+   `latexmk -pdf writeup/latex/paper_v2_edited.tex` (the final, hand-edited paper). `build_tex.py --v2` builds the
+   earlier draft `paper_v2.tex` from `writeup/draft/paper_v2.md`.
 
 ## Data sources and terms
 
