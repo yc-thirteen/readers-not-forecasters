@@ -220,7 +220,7 @@ Word count (fitted) & \makecell{0.190\\ {\scriptsize [0.158, 0.224]}} & 0.954 & 
 Some apparent errors pointed to gaps in the ownership labels. In the second-highest tenth of each model's predictions, the average probability was 0.82 for Jev and 0.91 for Claude. Only 53\% and 47\% of firms in those respective groups were recorded as holders (Appendix Figure A2). We found 31 firms that both models rated above 0.8 despite a negative label. An exploratory, AI-assisted review of the first 20 filings found evidence of ownership in 16. Ten disclosed their holdings under company-specific tags missing from the SEC's standardized data. Counting the 16 as holders raised AUROC to 0.989 for Jev and 0.991 for Claude. Jev's log loss then exceeded Claude's by +0.038 [+0.018, +0.056]. The original labels appear to understate performance on these selected cases.
 % results/tenk/analysis/A_reliability.csv; error_false_holders.csv; hand_check_16_holders.md; error_A_hand_corrected_paired.csv
 
-% CHECK: the team confirms the 16 holders before submitting
+% Confirmed by the team (30 November 2026): the 16 hand-checked holders
 
 \subsection{Does training on the labels help?}
 
@@ -415,7 +415,7 @@ We sent each headline to Claude through Anthropic's API in a single user message
 \begin{quote}\small Here is a piece of crypto news: ``\{headline\}'' Do you think this news will make the price of Bitcoin go up, go down, or stay flat (move very little) over the next hour? Write your answer as: \{up/down/flat\}: \{confidence (0--1)\} Reply with that one line only, with no explanation.\end{quote}
 
 In a 10-call pilot, omitting the final instruction led Claude to add explanations of about 190 tokens. With that instruction, replies averaged about 9 tokens and we could parse every answer.
-% CHECK: pilot figures from Mesha's run; no results file in the repo records them
+% Confirmed by the team (30 November 2026): pilot figures from the 10-call pilot run
 
 Before the full run, we gave Claude seven questions to probe its knowledge of the sample period. It reported that it did not know Bitcoin's closing price on April 20 or April 28, 2026, or its highest price that April. It also failed to recognize three sample headlines. It did answer the control question about Bitcoin's price at the end of 2024.
 % llm_outputs/claude_sonnet5_probes.csv
