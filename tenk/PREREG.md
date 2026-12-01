@@ -102,3 +102,11 @@ curve at each n, and everything again against the hand-corrected truth (the 16 c
 `results/tenk/analysis/error_A_hand_corrected.csv`). Raw Jev and Claude (no labels used) are shown for reference.
 Runs on the laptop GPU (RTX 5070 Laptop, 12 GB) with `scripts_local/run_tenk_finetune.sh`; analysis on the Mac with
 `tenk/finetune_analyze.py`. Nothing else is tried; if a run fails it is reported, not tuned.
+
+Outcome (30 November 2026, recorded after the analysis). All 50 fine-tuning runs and the frozen embeddings finished on
+the laptop with no change to the script, data or subsets (`results/tenk/finetune/FIXES.md`: environment only; the
+pip freeze was rewritten with `uv pip freeze`). The memory check peaked at 7.3 GB; 114 of 754 passages exceed 8,192
+tokens and were cut there, as planned. `tenk/finetune_analyze.py` reproduces the Part A recalibration exactly at
+n = all (Jev 0.1299, Claude 0.1248). The hand-corrected version scores the same predictions against the corrected
+truth; no model was retrained on corrected labels. Primary: fine-tuned (all) minus recalibrated Jev +0.070
+[+0.025, +0.121], minus recalibrated Claude +0.075 [+0.030, +0.125]; the fine-tuned model is worse.

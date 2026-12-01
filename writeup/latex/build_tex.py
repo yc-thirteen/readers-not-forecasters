@@ -48,6 +48,9 @@ def cell(c):
     return esc(c)
 
 
+UPRIGHT = {"table7_finetune"}
+
+
 def table(md_path, number=None):
     lines = Path(md_path).read_text().strip().splitlines()
     title = re.sub(r"\*\*", "", lines[0]).strip()
@@ -59,7 +62,7 @@ def table(md_path, number=None):
     n = len(cells[0])
     head = " & ".join(r"\makecell{" + esc(c.strip()).replace(": ", r":\\ ") + "}" for c in cells[0])
     body = "\n".join(" & ".join(cell(c) for c in r) + r" \\" for r in cells[1:])
-    wide = n > 6
+    wide = n > 6 and Path(md_path).stem not in UPRIGHT          # short numeric columns fit upright
     env, width = ("sidewaystable", r"\textheight") if wide else ("table", r"\textwidth")
     return (r"\begin{" + env + "}" + ("[p]" if wide else "[htbp]") + "\n" r"\centering\footnotesize" "\n"
             r"\caption*{" + esc(title) + "}\n"
@@ -118,7 +121,7 @@ if "--v2" in sys.argv:
     # short paper: one markdown file, writeup/draft/paper_v2.md -> writeup/latex/paper_v2.tex
     front = (DRAFT / "paper_v2.md").read_text()
     OUT_TEX, STRETCH = W / "latex" / "paper_v2.tex", "1.0"
-    FIG_WIDTH.update({"figure2": 0.72, "figure3": 0.85})
+    FIG_WIDTH.update({"figure2": 0.72, "figure3": 0.85, "figure5": 0.64})
     title = front.splitlines()[0].lstrip("# ").strip()
     authors = front.splitlines()[2].strip()
     abstract = front.split("## Abstract", 1)[1].split("# 1.", 1)[0].strip()

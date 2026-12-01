@@ -20,12 +20,13 @@ from common import config  # noqa: E402
 from common.evaluate import per_headline  # noqa: E402
 
 TAB, FIG = ROOT / "writeup" / "tables", ROOT / "writeup" / "figures"
-LABEL = {1: "Figure 1", 2: "Figure 2", 3: "Figure 3", 4: "Figure 4"}   # --short: the 10-page paper's numbering
+LABEL = {1: "Figure 1", 2: "Figure 2", 3: "Figure 3", 4: "Figure 4", 5: "Figure 5"}   # --short: the 10-page paper's numbering
 if "--short" in __import__("sys").argv:
     FIG = ROOT / "writeup" / "figures_short"
-    LABEL = {1: "Figure A1", 2: "Figure 1", 3: "Figure 2", 4: "Figure A2"}
+    LABEL = {1: "Figure A1", 2: "Figure 1", 3: "Figure A2", 4: "Figure A3", 5: "Figure 2"}
 R_BTC, R_TENK = ROOT / "results" / "ext_btc", ROOT / "results" / "tenk" / "analysis"
 JEV, CLAUDE, KW, GREY, INK, MUTED = "#2a78d6", "#eb6834", "#1baf7a", "#b4b2ab", "#0b0b0b", "#52514e"
+BERT = "#7b52c7"                                     # ModernBERT (Part 2 fine-tuning), direct-labelled
 N_BOOT, SEED = 1000, 0
 
 
@@ -370,15 +371,85 @@ def figure4(T, dd):
     fig.savefig(FIG / "figure4_beta_scatter.png", dpi=200)
     plt.close(fig)
 
+FT_SIZES = ("25", "50", "100", "200", "all")
+
+
+def finetune_curve():
+    c = pd.read_csv(ROOT / "results" / "tenk" / "finetune" / "curve.csv", dtype={"n": str})
+    return c[c["truth"] == "pre-registered"].set_index(["model", "n"])
+
+
+def table7():
+    c = finetune_curve()
+    pr = pd.read_csv(ROOT / "results" / "tenk" / "finetune" / "paired.csv").set_index(["truth", "comparison"])
+    names = {"finetuned": "ModernBERT, fine-tuned", "frozen": "ModernBERT, frozen + logistic",
+             "jev_recal": "Jev, recalibrated", "claude_recal": "Claude, recalibrated", "keyword": "Word count, fitted"}
+    rows = []
+    for m, lab in names.items():
+        r = {"Model": lab}
+        for n in FT_SIZES:
+            r["all (603)" if n == "all" else n] = fmt(c.at[(m, n), "log_loss"])
+        r["AUROC, all"] = fmt(c.at[(m, "all"), "auroc"])
+        r["Slope, all"] = fmt(c.at[(m, "all"), "calib_slope"], 2)
+        rows.append(r)
+    for m, lab in (("jev", "Jev, raw (no labels)"), ("claude", "Claude, raw (no labels)")):
+        rows.append({"Model": lab, **{("all (603)" if n == "all" else n): "" for n in FT_SIZES},
+                     "AUROC, all": fmt(c.at[(m, "none"), "auroc"]), "Slope, all": fmt(c.at[(m, "none"), "calib_slope"], 2)})
+        rows[-1]["all (603)"] = fmt(c.at[(m, "none"), "log_loss"])
+    g = lambda k, v="pre-registered": pr.loc[(v, k)]
+    d = lambda k, v="pre-registered": ci(g(k, v)["diff_log_loss"], g(k, v)["ci_low"], g(k, v)["ci_high"], 3, True)
+    note = ("Out-of-fold log loss on all 754 firms (101 holders) by the number of labelled training firms per fold; "
+            "the training subsets are nested and identical for every model. AUROC and calibration slope are for the "
+            "models trained on all training firms. Raw Jev and Claude use no labels, so their log loss is shown once. "
+            "Fine-tuned minus recalibrated, all training firms (pre-registered): Jev "
+            f"{d('finetuned (n=all) minus jev_recal (n=all)')}, Claude {d('finetuned (n=all) minus claude_recal (n=all)')}; "
+            f"fine-tuned minus frozen {d('finetuned (n=all) minus frozen (n=all)')}. Against the hand-corrected truth "
+            f"(117 holders): fine-tuned minus recalibrated Claude {d('finetuned (n=all) minus claude_recal (n=all)', 'hand-corrected')}. "
+            "Brackets: 95% bootstrap over firms. ModernBERT reads the first 8,192 tokens of each passage (114 of 754 "
+            "passages are longer).")
+    write("table7_finetune", "Table 7. Models trained on the holdings labels against the general models",
+          pd.DataFrame(rows), note)
+
+
+def figure5():
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    c = finetune_curve()
+    x = [25, 50, 100, 200, 603]
+    fig, ax = plt.subplots(figsize=(5.6, 3.0))
+    lines = (("finetuned", BERT, "-", "o", "ModernBERT, fine-tuned"), ("frozen", BERT, "--", "o", "ModernBERT, frozen"),
+             ("keyword", KW, "-", "s", "Word count"), ("jev_recal", JEV, "-", "o", "Jev, recalibrated"),
+             ("claude_recal", CLAUDE, "-", "o", "Claude, recalibrated"))
+    for m, col, ls, mk, lab in lines:
+        v = [c.at[(m, n), "log_loss"] for n in FT_SIZES]
+        face = "white" if m == "frozen" else col
+        ax.plot(x, v, color=col, ls=ls, lw=1.8, marker=mk, ms=4, markerfacecolor=face, markeredgecolor=col, label=lab)
+    for m, col, lab in (("jev", JEV, "Jev, raw (no labels)"), ("claude", CLAUDE, "Claude, raw (no labels)")):
+        v = c.at[(m, "none"), "log_loss"]
+        ax.axhline(v, color=col, lw=0.8, ls=":")
+        ax.text(30 if m == "jev" else 105, v + (0.016 if m == "jev" else -0.017), lab, color=col, fontsize=6.5, va="center", ha="left")
+    ax.set_xscale("log")
+    ax.set_xticks(x); ax.set_xticklabels(["25", "50", "100", "200", "all (603)"]); ax.minorticks_off()
+    ax.set(xlim=(21, 700), ylim=(0, 0.85), xlabel="Labelled training firms per fold",
+           ylabel="Out-of-fold log loss (754 firms)")
+    style(ax)
+    ax.legend(frameon=False, fontsize=7, loc="upper right")
+    ax.set_title(f"{LABEL[5]}. Training on the holdings labels (log loss, lower is better)",
+                 fontsize=9, loc="left", color=INK)
+    fig.tight_layout()
+    fig.savefig(FIG / "figure5_finetune.png", dpi=200)
+    plt.close(fig)
+
 
 def main():
     TAB.mkdir(parents=True, exist_ok=True)
     FIG.mkdir(parents=True, exist_ok=True)
-    table1(); table1_compact(); table3(); table4(); table5()
+    table1(); table1_compact(); table3(); table4(); table5(); table7()
     d, P = btc_frame()
     figure1(d, P); figure2_table2(d, P)
     T, dd = tenk_frame()
-    figure3(T, dd); figure4(T, dd)
+    figure3(T, dd); figure4(T, dd); figure5()
     print("tables:", sorted(p.name for p in TAB.iterdir())); print("figures:", sorted(p.name for p in FIG.iterdir()))
 
 
