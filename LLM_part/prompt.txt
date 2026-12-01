@@ -1,0 +1,9 @@
+Here is a piece of crypto news:
+"{headline}"
+
+Do you think this news will make the price of Bitcoin go up, go down, or stay flat (move very little) over the next hour?
+
+Write your answer as:
+{up/down/flat}: {confidence (0-1)}
+
+Reply with that one line only, with no explanation.
