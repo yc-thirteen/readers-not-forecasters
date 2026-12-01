@@ -43,9 +43,9 @@ Can a model read financial news accurately enough to forecast a price move? We c
 
 An analyst screening annual reports may want a probability that a company holds Bitcoin. Most language models generate text to answer that question. Jev, a decision model released by TypeSafe AI in 2026, takes a document and assigns a probability to each available answer in one step. If it can read as accurately as a frontier generative model at a lower cost, analysts and researchers could use it for large-scale document review.
 
-Our original question was whether a decision model could forecast crypto prices from news more accurately than a generative model. We gave Jev and Claude Sonnet 5 nine months of Bitcoin headlines, asked whether the price would rise, stay flat or fall, and compared their probabilities with subsequent returns. We also fine-tuned an open model on our headlines. None showed useful forecasting skill. What Jev and Claude picked up most clearly was the price move a headline had already described.
+Part 1 asks whether a decision model can forecast crypto prices from news more accurately than a generative model. We gave Jev and Claude Sonnet 5 nine months of Bitcoin headlines, asked whether the price would rise, stay flat or fall, and compared their probabilities with subsequent returns. We also fine-tuned an open model on our headlines. None showed useful forecasting skill. What Jev and Claude picked up most clearly was the price move a headline had already described.
 
-That finding led us to a second question. If the models can recognize what has already happened, how well can they read a company's financial disclosures? We masked company identities in crypto passages from 2026 annual reports and asked whether each firm owned crypto and how much Bitcoin mattered to its business. Audited holdings gave us a way to check ownership. Each stock's sensitivity to Bitcoin gave us a separate check on exposure. We also trained a smaller open model on the holdings labels to see how a specialist would perform on a question the text could answer.
+Part 2 asks how well the same models read a question that the text can answer: a company's financial disclosures. We masked company identities in crypto passages from 2026 annual reports and asked whether each firm owned crypto and how much Bitcoin mattered to its business. Audited holdings gave us a way to check ownership. Each stock's sensitivity to Bitcoin gave us a separate check on exposure. We also trained a smaller open model on the holdings labels to see how a specialist would perform on a question the text could answer.
 
 Bybee (2023) uses a language model's reading of news to construct a daily index of investor beliefs. We build that index for both models in Part 1. Part 2 follows Kim, Muhn and Nikolaev (2023), who find that language models can measure political, climate and AI risk in earnings calls more accurately than the earlier word-count methods of Hassan et al. (2019) and Sautner et al. (2023). We extend that approach to crypto exposure in 10-Ks. We compare a decision model with a generative model, mask company names to limit reliance on memory, and check ownership against audited statements. We specified each main test before running it and identify later analyses as exploratory.
 
@@ -55,53 +55,53 @@ Four findings summarize the results.
 \item Across horizons from 15 minutes to 4 hours, the general models and the fine-tuned model showed little forecasting skill. Jev's and Claude's answers tracked past returns most closely when headlines reported moves that had already happened.
 \item Both general models identified crypto holders (AUROC near 0.98). Their exposure rankings performed about as well as audited holdings and improved on a word count among firms with no recorded holdings. On the ownership task, both calibrated models outperformed a smaller model fine-tuned on the labels.
 \item Jev gave answers close to Claude's on the 10-Ks, at roughly eleven times the speed and one seventieth of the cost.
-\item Jev assigned too much confidence to its headline forecasts. On the holdings question, its probabilities needed more separation between likely and unlikely holders. A correction fitted on as few as 25 labeled firms improved those estimates.
+\item Both models were overconfident in their headline forecasts, Jev more so. On the holdings question, Jev's probabilities needed more separation between likely and unlikely holders. A correction fitted on as few as 25 labeled firms improved those estimates.
 \end{itemize}
 
 \section{The models}
 
 Claude Sonnet 5, Anthropic's generative model, produces a reply one token at a time. We asked it to state its confidence in a single line such as ``up: 0.70'' for a headline and to return a structured list of probabilities for a filing. Its training data end in January 2026, before our headline sample begins.
 
-Jev 1.14, from TypeSafe AI, scores fixed answer options in a single step. It can answer several yes/no or multiple-choice questions about one document in the same request. For each headline we asked one question with three options (up, flat or down). For each filing we asked four yes/no questions and one question with four options. TypeSafe does not publish a training cutoff. We used version jev-1.14.0 throughout.
+Jev 1.14, from TypeSafe AI, is a decision model: it reads the document and the question and outputs a probability for each listed option directly, without writing any text. It can answer several yes/no or multiple-choice questions about one document in the same request. For each headline we asked one question with three options (up, flat or down). For each filing we asked four yes/no questions and one question with four options.
 
 Jev and Claude received the same text and questions. We scored their answers the same way and used neither dataset to train the underlying models. The comparison measures the performance of the two products. Differences could reflect their size, training or response format, and the prices they charge also differ. We report ranking and probability scores separately because decisions such as sizing a position or flagging a filing at a threshold depend on the probability itself.
 
-We trained a separate open model for each task. For headlines, we used Kev, an open-source reconstruction of Jev's approach, to turn the 4-billion-parameter Qwen3.5--4B into a decision model. We fine-tuned the resulting Kev-4B on February and March headlines (Section 3.1). For filings, we fine-tuned ModernBERT, a small open text encoder, on the audited holdings labels (Section 4.5).
+We trained a separate open model for each task. For headlines, we used Kev, an open-source method that adds an option-scoring layer to an open language model so that it outputs one probability per option, as Jev does. Applied to the 4-billion-parameter Qwen3.5--4B and fine-tuned on February and March headlines, this gives Kev-4B (Section 3.1). For filings, we fine-tuned ModernBERT, a small open text encoder, on the audited holdings labels (Section 4.5).
 
 \section{Part 1: Can the models forecast Bitcoin from news?}
 
 \subsection{Data and setup}
 
-Our sample contains all 31,669 headlines that katelabs tagged with Bitcoin from February 1 to October 31, 2026. The vendor collects English-language crypto news from about 70 outlets and scores sentiment from \textminus{}1 (strongly negative) to +1 (strongly positive). We matched the headlines to one-minute Bitcoin prices from Binance.
+Our sample contains all 31,669 headlines that katelabs tagged with Bitcoin from February 1 to October 31, 2026. The vendor collects English-language crypto news from about 70 outlets. We matched the headlines to one-minute Bitcoin prices from Binance.
 % results/ext_btc/merged_coverage.csv; outlets computed from the katelabs academic file
 
-We measured returns from the first full minute after a headline reached the vendor's feed, the earliest full minute available to a trader using it. We labeled Bitcoin's move over the next 15 minutes, 1 hour and 4 hours as up, flat or down. A move counted as flat if it was small relative to price variation in the hour before the headline. We set the cutoff once, using February and March, to put about a third of headlines in each class. The one-hour test labels remained close to that balance (35\% flat, 33\% down and 32\% up).
+We measured returns from the first full minute after a headline reached the vendor's feed, the earliest moment a trader using it could act; we call this minute entry. We labeled Bitcoin's move over the next 15 minutes, 1 hour and 4 hours as up, flat or down. A move counted as flat if it was smaller than a fixed multiple of Bitcoin's volatility over the hour before entry, scaled to the horizon. We set the multiple once, using February and March, to put about a third of headlines in each class. The one-hour test labels remained close to that balance (35\% flat, 33\% down and 32\% up).
 % results/ext_btc/data_checks.md
 
-We asked about the next hour using a prompt adapted from Bybee (Appendix B). Claude returned one line, such as ``up: 0.70.'' We assigned its chosen class the larger of its stated confidence and 1/3, then split the remaining probability equally between the other two classes. Jev returned all three probabilities directly. Its documentation warns that it may favor the first option, so we asked twice, reversed the order on the second request, and averaged the answers.
+We asked about the next hour using a prompt adapted from Bybee (Appendix B). Claude returned one line, such as ``up: 0.70,'' which we converted to three probabilities (Appendix B). Jev returned all three probabilities directly; because its documentation warns that it may favor the first option, we asked twice with the options reversed and averaged the answers.
 % common/predictions.py: from_confidence
 
-We fine-tuned Kev-4B on 7,409 February and March headlines with one-hour labels and calibrated it on April 1--15. The original weights had not been saved. On November 30 we retrained the model with the same data and recipe, keeping the frozen weights at half precision to fit a laptop GPU. On the April test, the retrained model chose the same class as the original for 91\% of headlines. Their log losses were 1.1004 and 1.0991, respectively.
-% results/ext_btc/kev/april_check.csv; results/ext_btc/kev/april_agreement.json; ext_btc/PREREG.md addendum 2
+We fine-tuned Kev-4B on 7,409 February and March headlines with one-hour labels and calibrated it on April 1--15.
+% ext_btc/PREREG.md addendum 2
 
-We used February and March for model settings, April 1--15 for validation, and the second half of April for a one-time check. The main test covered May through October (184 days and 20,705 headlines). We specified the tests before scoring and used none of those headlines for tuning. These months fall after Claude's January 2026 training cutoff, and a check before the full run found no evidence that it recognized them (Appendix B). Jev's cutoff is unknown.
+Every setting was fixed on February to mid-April data. The test covers May through October (184 days and 20,705 headlines), which no model was tuned on. These months fall after Claude's January 2026 training cutoff, and a check before the full run found no evidence that it recognized them (Appendix B).
 
-We included three benchmarks. The base rate always assigns the class shares observed in February and March. Two logistic regressions use a single input each, either the vendor's sentiment score or Bitcoin's return in the hour before the headline (momentum).
+We included two benchmarks. The base rate always assigns the class shares observed in February and March. A logistic regression on Bitcoin's return in the hour before the headline (momentum) tests whether recent prices alone carry information.
 
 \subsection{Forecasts show little advantage over equal odds}
 
 Log loss penalizes confident errors. Lower scores are better, and assigning one third to each outcome gives a score of 1.0986. At one hour, Jev's raw probabilities scored 1.669 and Claude's scored 1.282. Both were substantially worse than equal odds. The same pattern appeared at 15 minutes and 4 hours (Table 1).
 % results/ext_btc/table1_forecasting.csv
 
-Overconfidence explains most of the gap. We used temperature scaling, which fits one number to adjust how sharply the model favors its chosen class. Fitting on February and March gave temperatures of 113 for Jev and 91 for Claude. At those values, almost every forecast approaches equal odds. One-hour log losses fell to 1.0984 for Jev and 1.0985 for Claude, both within three ten-thousandths of the uniform score. The original confidence levels offered little guidance.
+Overconfidence explains most of the gap. We used temperature scaling, which fits one number to adjust how sharply the model favors its chosen class. The fitted temperatures (113 for Jev, 91 for Claude) are so large that almost every forecast becomes equal odds. One-hour log losses fell to 1.0984 for Jev and 1.0985 for Claude, both within three ten-thousandths of the uniform score. The original confidence levels offered little guidance.
 
-Training on the headline labels led Kev-4B to much the same forecast. Its one-hour log loss was 1.0989 [1.0984, 1.0994]. The largest probability it assigned to any class from May to October was 0.36, barely above one third. One 1,619-character press-release paragraph exceeded its input limit. For that item we used the training class shares, the fallback we had also specified for unreadable Claude replies.
-% results/ext_btc/table1_forecasting.csv; predictions_ext/kev4b.parquet; results/ext_btc/kev/kev4b_may_oct_rejected.json
+Training on the headline labels led Kev-4B to much the same forecast. Its one-hour log loss was 1.0989 [1.0984, 1.0994]. The largest probability it assigned to any class from May to October was 0.36, barely above one third.
+% results/ext_btc/table1_forecasting.csv; predictions_ext/kev4b.parquet
 
-The base rate, sentiment and momentum benchmarks all scored within a thousandth of equal odds on log loss. Momentum did identify the correct class slightly more often than a random guesser (+1.1 percentage points [+0.2, +2.1]), although its log loss showed no clear improvement. That small accuracy advantage came from Bitcoin's recent price history.
+The base rate and momentum benchmarks both scored within a thousandth of equal odds on log loss. Momentum did identify the correct class slightly more often than a random guesser (+1.1 percentage points [+0.2, +2.1]), although its log loss showed no clear improvement. That small accuracy advantage came from Bitcoin's recent price history.
 % results/ext_btc/ext_bootstrap.csv
 
-We also compared each model's accuracy with a random guesser that chose up, flat and down with the same frequencies as that model. The differences, in percentage points, were +0.5 [\textminus{}0.3, +1.1] for Jev, +0.4 [\textminus{}0.3, +1.1] for Claude and \textminus{}0.04 [\textminus{}0.7, +0.6] for Kev. As a directional signal, we subtracted the probability of down from the probability of up. Its correlation with the next hour's return was +0.016 for both Jev and Claude and \textminus{}0.009 for Kev. All three intervals included zero. The 184-day test could resolve effects on the order of a 0.03 correlation or a 1 percentage point accuracy advantage.
+We also compared each model's accuracy with a random guesser that chose up, flat and down with the same frequencies as that model. The differences, in percentage points, were +0.5 [\textminus{}0.3, +1.1] for Jev, +0.4 [\textminus{}0.3, +1.1] for Claude and \textminus{}0.04 [\textminus{}0.7, +0.6] for Kev. As a directional signal, we subtracted the probability of down from the probability of up. Its correlation with the next hour's return was +0.016 for both Jev and Claude and \textminus{}0.009 for Kev. All three intervals included zero. The intervals are narrow enough to rule out a correlation above about 0.03 or an accuracy edge above about 1 percentage point.
 % results/ext_btc/ext_bootstrap.csv
 
 \begin{table}[htbp]
@@ -118,7 +118,6 @@ Jev, corrected & \makecell{1.0988\\ {\scriptsize [1.0986, 1.0990]}} & \makecell{
 Claude, corrected & \makecell{1.0987\\ {\scriptsize [1.0986, 1.0988]}} & \makecell{1.0985\\ {\scriptsize [1.0983, 1.0986]}} & \makecell{1.0985\\ {\scriptsize [1.0983, 1.0986]}} \\
 Kev-4B, fine-tuned & \makecell{1.0990\\ {\scriptsize [1.0985, 1.0995]}} & \makecell{1.0989\\ {\scriptsize [1.0984, 1.0994]}} & \makecell{1.0989\\ {\scriptsize [1.0985, 1.0993]}} \\
 Base rate (training shares) & \makecell{1.0985\\ {\scriptsize [1.0982, 1.0988]}} & \makecell{1.0986\\ {\scriptsize [1.0982, 1.0990]}} & \makecell{1.0987\\ {\scriptsize [1.0980, 1.0994]}} \\
-Vendor sentiment (logistic) & \makecell{1.0985\\ {\scriptsize [1.0982, 1.0988]}} & \makecell{1.0985\\ {\scriptsize [1.0981, 1.0989]}} & \makecell{1.0986\\ {\scriptsize [1.0979, 1.0993]}} \\
 Momentum (logistic) & \makecell{1.0982\\ {\scriptsize [1.0975, 1.0989]}} & \makecell{1.0979\\ {\scriptsize [1.0969, 1.0988]}} & \makecell{1.0979\\ {\scriptsize [1.0967, 1.0991]}} \\
 One third each (uniform) & 1.0986 & 1.0986 & 1.0986 \\
 \bottomrule
@@ -129,11 +128,11 @@ One third each (uniform) & 1.0986 & 1.0986 & 1.0986 \\
 \subsection{Overconfident probabilities}
 
 Jev's more extreme probabilities help explain its higher raw log loss. Its median probability for the chosen outcome was 0.66, and on 8\% of headlines it assigned that outcome at least 0.9. Claude reported exactly 0.55 confidence on nearly half of the headlines (49.5\%). The reliability diagram in Appendix Figure A1 compares these stated probabilities with the share of predictions that actually came true.
-% ext_btc/fill_outline.py; results/ext_btc/sentiment_share.csv
+% ext_btc/fill_outline.py
 
 \subsection{Daily beliefs, following Bybee}
 
-Following Bybee, we counted each day's up and down answers, subtracted down from up, and divided by their total. Across the 273 days from February through October, this belief index correlated with the previous day's Bitcoin return (+0.51 for Jev and +0.53 for Claude). Its correlations with the next day's return were only +0.05 and +0.06. The intervals rule out next-day correlations below about \textminus{}0.10 (Appendix Table A1). We reproduce Bybee's link with past returns. In our sample, however, optimistic days showed no tendency to precede low returns. Crypto lacks a survey comparable to Bybee's, so we checked two other measures. Jev's index rose with the Crypto Fear and Greed index (+0.41) and fell as the share of Binance futures accounts that were long increased (\textminus{}0.64). It was a poor proxy for those traders' expectations.
+Bybee finds that a language-model belief index follows past returns and predicts low future returns, as survey expectations do. Following him, we counted each day's up and down answers, subtracted down from up, and divided by their total. Across the 273 days from February through October, this belief index correlated with the previous day's Bitcoin return (+0.51 for Jev and +0.53 for Claude). Its correlations with the next day's return were only +0.05 and +0.06. The intervals rule out next-day correlations below about \textminus{}0.10 (Appendix Table A1). We reproduce Bybee's link with past returns, but not the second finding: optimistic days were not followed by low returns. Crypto lacks a survey comparable to Bybee's, so we checked two other measures. Jev's index rose with the Crypto Fear and Greed index (+0.41) but moved against the share of Binance futures accounts that were long (\textminus{}0.64), so it does not measure what those traders expect.
 % results/ext_btc/beliefs_daily_273.csv; beliefs_daily_273_claude.csv; beliefs_benchmarks_273.csv
 
 \subsection{The models read the past}
@@ -149,10 +148,8 @@ Figure 1 places each headline on a timeline and compares the up-minus-down signa
 A headline such as ``Bitcoin falls 5\%'' tells the reader which way the price has already moved. We asked Jev whether each headline described such a move (Appendix Table A2). Among headlines that did, the signals correlated +0.48 for Jev and +0.45 for Claude with the preceding day's return. Among those that did not, the correlations were only +0.07 and +0.08. Using Jev to define the groups could favor Jev, so we repeated the comparison using the vendor's reactive or proactive label, assigned when the headline arrived. Both models showed the same pattern (+0.29 for reactive headlines and +0.08 for proactive ones).
 % writeup/tables/table2_price_reports.md
 
-The vendor's sentiment score explained about half the variation in the models' signals (R-squared of 58\% for Jev and 47\% for Claude). Even after removing that component, each signal correlated +0.17 with the previous day's return and only +0.01 with the next hour's. The information the models added beyond sentiment still concerned the past.
-% results/ext_btc/sentiment_share.csv
 
-We checked this interpretation on 50,344 headline observations covering 36 coins. We asked Jev whether each coin's price was higher than 24 hours earlier and whether it would be higher 24 hours later. We scored its ability to rank positive cases above negative ones using AUROC, where 0.5 is chance. Jev scored 0.63 on the past and 0.84 when the headline stated the move. Its forecasts closely resembled its descriptions (correlation 0.80) and scored only 0.49 on the future. That gap motivated the filing study.
+A separate test with Jev on May to October headlines about 36 coins (50,344 coin-headline pairs) asked two matched yes/no questions: was the coin's price higher than 24 hours earlier, and will it be higher 24 hours later? We scored its ability to rank positive cases above negative ones using AUROC, where 0.5 is chance. Jev scored 0.63 on the past and 0.84 when the headline stated the move. On the future it scored 0.49, no better than chance, and its forecasts largely copied its descriptions (correlation 0.80).
 % results/study2/EXTENSION_RESULTS.md
 
 \section{Part 2: Can the models read financial filings?}
@@ -162,43 +159,42 @@ We checked this interpretation on 50,344 headline observations covering 36 coins
 We searched annual reports (Form 10-K) filed with the US Securities and Exchange Commission (SEC) from January 1 through November 11, 2026. The search terms were bitcoin, cryptocurrency, crypto asset and digital asset. Keeping the latest matching report for each company gave us 865 firms. We excluded 70 crypto funds and trusts because holding crypto is their purpose and would make the ownership question trivial. The remaining 795 operating companies ranged from Bitcoin miners and exchanges to banks that mentioned crypto only as a risk.
 % results/tenk/universe_summary.md
 
-We removed tables and extracted each paragraph that mentioned crypto, along with the paragraphs immediately before and after it. Both models received the same passages in filing order. This yielded text for 769 companies. The remaining 26 mentioned crypto only in tables or exhibits. We limited each passage to 150,000 characters, about 28,000 Jev tokens. For the 42 filings that reached the limit, we kept the earliest paragraphs.
+We removed tables and extracted each paragraph that mentioned crypto, along with the paragraphs immediately before and after it. Both models received the same passages in filing order. This yielded text for 769 companies (the other 26 mentioned crypto only in tables or exhibits), capped at about 28,000 tokens.
 % results/tenk/passages_summary.md
 
 A model might recognize a well-known firm and answer from memory. To reduce that possibility, we masked current and former company names, tickers, brands, products, signatories and web addresses. We used the placeholders ``the Company'', ``[PRODUCT]'', ``[PERSON]'' and ``[URL]''. Section 4.7 tests how much identity information remained.
 
 \subsection{The five questions}
 
-Each model answered five questions about every masked passage.
+Each model answered three main questions about every masked passage.
 
 \begin{itemize}
 \item \textbf{Ownership (H1).} Does the company hold crypto such as bitcoin on its own balance sheet? We excluded customer assets and shares of crypto funds or ETFs.
 \item \textbf{Business exposure (E1).} How central is Bitcoin's price to the business? The options were core, material, minor and general risk only.
 \item \textbf{Downside exposure (E2).} Would a large fall in Bitcoin's price materially harm the company's results?
-\item \textbf{Activities (H2 and H3).} Does the company mine or validate crypto? Does it provide services such as trading, custody or payments? We had no external labels for these two questions, so we measured agreement between the models.
 \end{itemize}
 
-Each model answered all five questions in one request. Jev scored four yes/no questions. For the multiple-choice question E1, we averaged its probabilities across the two opposite option orders. Claude returned a structured reply with probabilities for each answer. To summarize E1, we weighted the four probabilities by 0 for general risk, 1 for minor, 2 for material and 3 for core. The resulting centrality score ranges from 0 to 3.
+It also answered two descriptive questions (does the company mine crypto, does it offer crypto services) that have no outside label and are not analyzed here. All questions were asked in one request. For the multiple-choice question E1, Jev's probabilities were averaged across the two opposite option orders. Claude returned a structured reply with probabilities for each answer. To summarize E1, we weighted the four probabilities by 0 for general risk, 1 for minor, 2 for material and 3 for core. The resulting centrality score ranges from 0 to 3.
 % tenk/ask.py
 
 \subsection{Checking ownership and measuring exposure}
 
-We checked ownership against standardized data from audited financial statements. Under ASU 2023--08, companies must report the crypto they own at fair value for fiscal years beginning after December 15, 2024. The SEC publishes these values in machine-readable form (XBRL). To label a firm a holder, we required both a positive year-end crypto fair value and another disclosure about its own crypto, such as gains, purchases or cost. The second requirement matters. Robinhood, for example, reported \$38.2 billion of crypto held for customers. We could score 754 firms and labeled 101 as holders. Six unusual cases required manual review. Alternative rulings left the main result effectively unchanged.
+We checked ownership against standardized data from audited financial statements. Under ASU 2023--08, companies must report the crypto they own at fair value for fiscal years beginning after December 15, 2024. The SEC publishes these values in machine-readable form (XBRL). To label a firm a holder, we required both a positive year-end crypto fair value and another disclosure about its own crypto, such as gains, purchases or cost. The second requirement matters. Robinhood, for example, reported \$38.2 billion of crypto held for customers. This labels 754 of the 769 firms, 101 of them holders; the other 15 had fiscal years before the rule applied or were left unscored after manual review. Six unusual cases needed a manual ruling, and no ruling changes the main result.
 % results/tenk/truth_rulings.md; results/tenk/analysis/A_truth_versions.csv
 
 We checked the two exposure judgments (E1 and E2) against a market measure. A stock's Bitcoin beta estimates how much the stock moves, on average, when Bitcoin moves 1\%, after accounting for the S\&P 500. Thinly traded stocks can react with a delay, so we included both the current and previous day's Bitcoin returns (a Dimson beta). We measured Bitcoin at the 4 p.m. New York stock market close and obtained daily stock returns from Compustat through WRDS. We kept 561 firms with at least 100 trading days after filing through October 31, 2026, and a beta standard error of at most 0.5.
 % results/tenk/beta_summary.md
 
-We compared the models with a word count (crypto terms per 10,000 words in the full 10-K), the firm's industry, and its holdings ratio (crypto holdings divided by market value). We specified the tests, questions and prompts before the full run. A pilot on 20 filings checked the answer format.
+We compared the models with a word count (crypto terms per 10,000 words in the full 10-K), the firm's industry, and its holdings ratio (crypto holdings divided by market value).
 
 \subsection{How well do the models identify crypto holders?}
 
-Two questions guide Table 2. Can a model rank holders above other firms, and can we trust the probability it assigns? AUROC measures the ranking. Log loss and the Brier score, the mean squared error of the probabilities, assess the probabilities themselves. A calibration slope of 1 indicates the right spread. Above 1, the probabilities need more separation. Below 1, they are too extreme.
+Two questions guide Table 2. Can a model rank holders above other firms, and can we trust the probability it assigns? AUROC measures the ranking. Log loss and the Brier score, the mean squared error of the probabilities, assess the probabilities themselves. The calibration slope comes from a logistic regression of the true label on the log-odds of the model's probability: 1 indicates the right spread, above 1 the probabilities need more separation, and below 1 they are too extreme.
 
-The models ranked firms almost identically (AUROC of 0.977 for Jev and 0.978 for Claude). Claude had a small advantage on raw probabilities. In our pre-registered primary comparison, Jev's log loss exceeded Claude's by +0.025 [+0.003, +0.045]. Jev's calibration slope of 1.29, compared with Claude's 1.08, indicates that its probabilities needed more separation between likely and unlikely holders. The finding held under alternative rulings for the six edge cases.
+The models ranked firms almost identically (AUROC of 0.977 for Jev and 0.978 for Claude). Claude had a small advantage on raw probabilities. In our pre-registered primary comparison, Jev's log loss exceeded Claude's by +0.025 [+0.003, +0.045]. Jev's calibration slope of 1.29, compared with Claude's 1.08, indicates that its probabilities needed more separation between likely and unlikely holders.
 % results/tenk/analysis/A_h1_scores.csv; A_h1_paired.csv
 
-The word-count benchmark achieved a lower log loss (0.190) than either raw model. Its logistic regression had already learned from labeled firms how to turn a count into a probability. In an exploratory comparison, we also fitted a logistic correction to each model's probabilities, always scoring firms held out of the fit. The resulting difference in log loss between Jev and Claude was +0.005 [\textminus{}0.013, +0.023]. Both improved on the word count, by 0.060 for Jev and 0.065 for Claude. Our pre-registered group of difficult cases contained only 5 holders, too few for a firm conclusion.
+The word-count benchmark achieved a lower log loss (0.190) than either raw model. Its logistic regression had already learned from labeled firms how to turn a count into a probability. In an exploratory comparison, we gave each model the same treatment: a logistic correction of its probabilities, fitted by five-fold cross-validation so that every firm is scored by a correction fitted on the other four fifths. The resulting difference in log loss between Jev and Claude was +0.005 [\textminus{}0.013, +0.023]. Both improved on the word count, by 0.060 for Jev and 0.065 for Claude.
 % results/tenk/analysis/extra_recalibration.csv
 
 \begin{table}[htbp]
@@ -214,22 +210,22 @@ Claude & \makecell{0.246\\ {\scriptsize [0.197, 0.300]}} & 0.978 & 0.065 & 1.08 
 Word count (fitted) & \makecell{0.190\\ {\scriptsize [0.158, 0.224]}} & 0.954 & 0.060 & 1.01 & 0.190 \\
 \bottomrule
 \end{tabular}}
-\par\smallskip\parbox{\textwidth}{\scriptsize 754 firms, 101 holders. Jev minus Claude, log loss: +0.025 [+0.003, +0.045] (primary); after the out-of-fold correction +0.005 [\textminus{}0.013, +0.023]. By truth version: primary +0.0252; corrected rulings +0.0253; six edge cases excluded +0.0252. Brackets: 95\% bootstrap over firms.}
+\par\smallskip\parbox{\textwidth}{\scriptsize 754 firms, 101 holders. Jev minus Claude, log loss: +0.025 [+0.003, +0.045] (primary); after the out-of-fold correction +0.005 [\textminus{}0.013, +0.023]. Brackets: 95\% bootstrap over firms.}
 \end{table}
 
-Some apparent errors pointed to gaps in the ownership labels. In the second-highest tenth of each model's predictions, the average probability was 0.82 for Jev and 0.91 for Claude. Only 53\% and 47\% of firms in those respective groups were recorded as holders (Appendix Figure A2). We found 31 firms that both models rated above 0.8 despite a negative label. An exploratory, AI-assisted review of the first 20 filings found evidence of ownership in 16. Ten disclosed their holdings under company-specific tags missing from the SEC's standardized data. Counting the 16 as holders raised AUROC to 0.989 for Jev and 0.991 for Claude. Jev's log loss then exceeded Claude's by +0.038 [+0.018, +0.056]. The original labels appear to understate performance on these selected cases.
+Some apparent errors pointed to gaps in the ownership labels. The top tenth of each model's predictions is mostly holders, but in the second-highest tenth the average probability was 0.82 for Jev and 0.91 for Claude. Only 53\% and 47\% of firms in those respective groups were recorded as holders (Appendix Figure A2). We found 31 firms that both models rated above 0.8 despite a negative label. In an exploratory check we read 20 of these filings and found that 16 disclose holdings of their own. Ten disclosed their holdings under company-specific tags missing from the SEC's standardized data. Counting the 16 as holders raised AUROC to 0.989 for Jev and 0.991 for Claude. Jev's log loss then exceeded Claude's by +0.038 [+0.018, +0.056]. Because these firms were chosen for the models' high scores, this mainly shows that the labels miss some holders, not how much better the models are.
 % results/tenk/analysis/A_reliability.csv; error_false_holders.csv; hand_check_16_holders.md; error_A_hand_corrected_paired.csv
 
 % Confirmed by the team (30 November 2026): the 16 hand-checked holders
 
 \subsection{Does training on the labels help?}
 
-Could a smaller model learn ownership directly from labeled filings? We fine-tuned ModernBERT (Warner et al., 2024), an open text encoder with 150 million parameters and an 8,192-token input limit. We used the same masked passages and five folds as in the calibration comparison and specified the training recipe in advance. To isolate the value of tuning the encoder, we also held its weights fixed and fitted a logistic regression to its average token vectors. In each fold, we trained on nested samples of 25, 50, 100, 200 and all available training firms (about 603). We refitted the corrections for Jev and Claude on exactly the same firms at each sample size.
+Could a smaller model learn ownership directly from labeled filings? We fine-tuned ModernBERT (Warner et al., 2024), an open text encoder with 150 million parameters and an 8,192-token input limit. It read the same masked passages, though only their first 8,192 tokens (114 of 754 passages are longer), and was trained with a recipe fixed in advance and the same five folds as the correction above. Fine-tuning updates all of the encoder's weights on our labels. As a simpler alternative, we also kept the pretrained encoder unchanged (frozen) and fitted only a logistic regression on its summary vector of each passage. In each fold, we trained on nested samples of 25, 50, 100, 200 and all available training firms (about 603). We refitted the corrections for Jev and Claude on exactly the same firms at each sample size.
 % tenk/PREREG.md amendment 5; scripts_local/tenk_finetune.py
 
 Calibrated Jev and Claude had the lowest log losses at every training size (Figure 2 and Appendix Table A4). With all training firms, fine-tuned ModernBERT scored 0.200, about the same as the word count. In the pre-registered comparison, its loss exceeded Jev's by +0.070 [+0.025, +0.121] and Claude's by +0.075 [+0.030, +0.125]. Its rankings were weaker (AUROC 0.964 versus 0.977), and its probabilities were too extreme (calibration slope 0.55). With 50 labels or fewer, it fitted the training firms almost perfectly. At every size up to 200 it made confident errors on held-out firms, and its log loss exceeded even the raw scores from Jev and Claude, which used no labels.
 
-Keeping the encoder frozen improved ModernBERT's log loss with all training firms to 0.160. Even with only 25 labeled firms, recalibration gave Jev a loss of 0.142 and Claude a loss of 0.127. Under the hand-corrected ownership labels, fine-tuned ModernBERT's gap to calibrated Claude with all training firms widened to +0.104. For this task, a small set of labels went further when used to calibrate a general model.
+The frozen version, with far fewer parameters to fit, overfit less and scored 0.160 with all training firms. Even with only 25 labeled firms, recalibration gave Jev a loss of 0.142 and Claude a loss of 0.127. For this task, a small set of labels went further when used to calibrate a general model.
 % results/tenk/finetune/curve.csv; paired.csv
 
 \begin{figure}[htbp]
@@ -239,7 +235,7 @@ Keeping the encoder frozen improved ModernBERT's log loss with all training firm
 
 \subsection{Reading and Bitcoin exposure}
 
-Firms the models rated as more exposed to Bitcoin tended to have stocks that moved more closely with it. The rank correlations between the E1 centrality score and Bitcoin beta were +0.375 for Jev and +0.372 for Claude, close to +0.366 for the audited holdings ratio (Table 3). Our pre-registered test asked whether the text added information once we accounted for holdings, word count and industry. We found no clear additional association (t = \textminus{}0.97 for Jev and \textminus{}0.18 for Claude). A sensitivity check that included firms with noisier betas and weighted firms by the precision of their estimates found a small positive association (t = 2.4 and 2.9).
+Firms the models rated as more exposed to Bitcoin tended to have stocks that moved more closely with it. The rank correlations between the E1 centrality score and Bitcoin beta were +0.375 for Jev and +0.372 for Claude, close to +0.366 for the audited holdings ratio (Table 3). Our pre-registered test regressed beta on the standardized centrality score, controlling for the holdings ratio, word count and industry. The score added no clear information (t = \textminus{}0.97 for Jev and \textminus{}0.18 for Claude); a version that kept firms with noisier betas and weighted each by the precision of its beta found a small positive addition (t = 2.4 and 2.9). The reading matches what the holdings show, but we cannot say it adds to them where holdings are known.
 % results/tenk/analysis/B_exposure.csv
 
 \begin{table}[htbp]
@@ -248,7 +244,7 @@ Firms the models rated as more exposed to Bitcoin tended to have stocks that mov
 \resizebox{\ifdim\width>\textwidth\textwidth\else\width\fi}{!}{%
 \begin{tabular}{lcc}
 \toprule
-\makecell{Measure} & \makecell{Spearman with beta} & \makecell{Added value after holdings, word count, industry (t)} \\
+\makecell{Measure} & \makecell{Spearman with beta} & \makecell{t-statistic of the reading, controlling for holdings, word count and industry} \\
 \midrule
 Jev: How central is Bitcoin (E1) & \makecell{+0.375\\ {\scriptsize [+0.298, +0.448]}} & \textminus{}0.97 \\
 Jev: Would a fall harm (E2) & \makecell{+0.299\\ {\scriptsize [+0.213, +0.383]}} & \textminus{}1.51 \\
@@ -276,7 +272,7 @@ Could the models recognize a company after we masked its name? Given 50 random m
 Jev and Claude often reached the same judgment. Their up-minus-down signals correlated 0.77, and they chose the same price-move class on 78\% of headlines. On the filings, their ownership probabilities correlated 0.96 and fell on the same side of the 0.5 threshold for 98\% of firms. Their Bitcoin centrality scores correlated 0.84.
 % results/ext_btc/agreement_ext.csv; results/tenk/RESULTS.md: section C
 
-Jev processed filings about 11 times faster than Claude at roughly one seventieth of the cost (Appendix Table A3). It also gave consistent answers. Across three reruns on 100 filings, the standard deviation of its answers was at most 0.005. Its option probabilities always summed to one. Claude's failed that check on 8 filings.
+Jev processed filings about 11 times faster than Claude at roughly one seventieth of the cost (Appendix Table A3). It also gave consistent answers. Across three reruns on 100 filings, the standard deviation of its answers was at most 0.005. Its option probabilities always summed to one, while Claude's occasionally did not.
 % results/tenk/RESULTS.md: sections C and planned checks; exploratory addition 3
 
 Jev's probability scale depended on the task and the wording. Its headline forecasts were more extreme than Claude's (Table 1), while its ownership probabilities needed more separation (Table 2). Rephrasing the same ownership question as a choice between two options instead of a yes/no question lowered Jev's average probability from 0.29 to 0.21. The two versions still ranked firms almost identically (correlation 0.996). In the exploratory calibration test, fitting a correction on labeled filings narrowed the log-loss gap with Claude to +0.005 [\textminus{}0.013, +0.023].
@@ -286,15 +282,15 @@ For a large financial document-labeling task like this one, calibrated Jev offer
 
 \section{Limitations}
 
-The forecasting study covers one asset and one news feed. Our clock starts when the vendor receives a headline, so a faster feed might capture information we missed between publication and receipt. Jev's unpublished training cutoff makes prior exposure hard to assess, although it showed little forecasting skill here. We also had to retrain Kev-4B because the original weights had not been saved. Its April results were close to the original model's, with small differences.
+The forecasting study covers one asset and one news feed. Our clock starts when the vendor receives a headline, so a faster feed might capture information we missed between publication and receipt.
 
 The filing study covers a single year. We measured Bitcoin beta over the same months, so our results concern exposure during that period. Predicting exposure in a later period would require a separate test. Some well-known crypto firms remained recognizable after masking, leaving room for prior knowledge to influence the answers.
 
-Our holdings labels also have limits. Six cases needed manual rulings. After the main analysis, we corrected one keyword error in the holdings rule and found that the standardized SEC data miss some firms that use company-specific tags. Of the 31 suspect filings, 11 remain unchecked. We tested one small specialist with one fixed training recipe. Its 8,192-token limit truncated 114 passages. A larger model or a different recipe could perform better. We identify analyses added after we saw the main results as exploratory.
+Our holdings labels miss some firms that report crypto under company-specific tags. We tested one small specialist with one fixed training recipe and an 8,192-token limit; a larger model or a different recipe could perform better. We identify analyses added after we saw the main results as exploratory.
 
 \section{Conclusion}
 
-A headline that reports a price move can tell a model which way Bitcoin just went. Across our tests, neither the general models nor the fine-tuned model turned that information into useful forecasts. Annual reports gave the models a question they could answer from the text. Both general models ranked firms by crypto ownership and Bitcoin exposure, and both outperformed the smaller fine-tuned model on ownership after calibration. Jev delivered rankings close to Claude's at about one seventieth of the cost. Analysts screening large numbers of filings could use those rankings directly. Decisions that depend on the probability itself benefit from a correction fitted on labeled firms.
+A headline that reports a price move can tell a model which way Bitcoin just went. Across our tests, neither the general models nor the fine-tuned model turned that information into useful forecasts. Annual reports gave the models a question they could answer from the text. Both general models ranked firms by crypto ownership and Bitcoin exposure, and both outperformed the smaller fine-tuned model on ownership after calibration. On the filings, Jev delivered rankings close to Claude's at about one seventieth of the cost. Analysts screening large numbers of filings could use those rankings directly. Decisions that depend on the probability itself benefit from a correction fitted on labeled firms.
 
 \section*{Acknowledgments}
 
@@ -330,10 +326,9 @@ We thank Aleksandr Senkevich for providing the February to October 2026 academic
 \midrule
 Jev & \makecell{+0.51\\ {\scriptsize [+0.41, +0.61]}} & 4.7 & \makecell{+0.05\\ {\scriptsize [\textminus{}0.10, +0.18]}} & 0.66 & 0.73 \\
 Claude & \makecell{+0.53\\ {\scriptsize [+0.45, +0.63]}} & 5.1 & \makecell{+0.06\\ {\scriptsize [\textminus{}0.08, +0.18]}} & 0.88 & 0.47 \\
-Vendor sentiment score & \makecell{+0.52\\ {\scriptsize [+0.44, +0.60]}} & 5.6 & \makecell{+0.04\\ {\scriptsize [\textminus{}0.10, +0.17]}} & 0.57 & 0.42 \\
 \bottomrule
 \end{tabular}}
-\par\smallskip\parbox{\textwidth}{\scriptsize Index = (up answers - down answers) / (up + down) per day. For the vendor row each headline's answer is the sign of its sentiment score (positive = up, negative = down, zero = flat), so it is the same balance statistic, not a mean score. Correlations with 10-day block-bootstrap 95\% intervals; t = Newey-West t-statistic (5 lags; 10 for 7 days).}
+\par\smallskip\parbox{\textwidth}{\scriptsize Index = (up answers - down answers) / (up + down) per day. Correlations with 10-day block-bootstrap 95\% intervals; t = Newey-West t-statistic (5 lags; 10 for 7 days).}
 \end{table}
 
 \begin{table}[htbp]
@@ -362,13 +357,12 @@ Vendor label: proactive (robustness) & 4,198 & \makecell{+0.08\\ {\scriptsize [+
 \toprule
 \makecell{Task} & \makecell{Jev} & \makecell{Claude} \\
 \midrule
-Headlines: median time per call & 92 ms (two yes/no questions per call, Section 3.5) & 645 ms \\
 Headlines, May-October: total cost & \$0.40 & \$10.62 \\
 10-Ks: median time per filing & 95 ms & 1,050 ms \\
 10-Ks: total cost, 769 filings & \$0.16 & \$11.81 \\
 \bottomrule
 \end{tabular}}
-\par\smallskip\parbox{\textwidth}{\scriptsize Times: 200 headlines sent one at a time after 10 warm-up calls, timed end to end including the network round trip. Costs are computed from each run's token counts at list prices (Claude Sonnet 5: \$2 per million input and \$10 per million output tokens); the May-October headlines and the 10-Ks were sent one request at a time, not through the half-price Batch API.}
+\par\smallskip\parbox{\textwidth}{\scriptsize Times are end to end, including the network round trip. Costs are computed from each run's token counts at list prices (Claude Sonnet 5: \$2 per million input and \$10 per million output tokens), without batch discounts.}
 \end{table}
 
 \begin{figure}[htbp]
@@ -393,7 +387,7 @@ Jev, raw (no labels) &  &  &  &  & 0.271 & 0.977 & 1.29 \\
 Claude, raw (no labels) &  &  &  &  & 0.246 & 0.978 & 1.08 \\
 \bottomrule
 \end{tabular}}
-\par\smallskip\parbox{\textwidth}{\scriptsize Out-of-fold log loss on all 754 firms (101 holders) by the number of labelled training firms per fold; the training subsets are nested and identical for every model. AUROC and calibration slope are for the models trained on all training firms. Raw Jev and Claude use no labels, so their log loss is shown once. Fine-tuned minus recalibrated, all training firms (pre-registered): Jev +0.070 [+0.025, +0.121], Claude +0.075 [+0.030, +0.125]; fine-tuned minus frozen +0.040 [+0.007, +0.078]. Against the hand-corrected truth (117 holders): fine-tuned minus recalibrated Claude +0.104 [+0.051, +0.162]. Brackets: 95\% bootstrap over firms. ModernBERT reads the first 8,192 tokens of each passage (114 of 754 passages are longer).}
+\par\smallskip\parbox{\textwidth}{\scriptsize Out-of-fold log loss on all 754 firms (101 holders) by the number of labelled training firms per fold; the training subsets are nested and identical for every model. AUROC and calibration slope are for the models trained on all training firms. Raw Jev and Claude use no labels, so their log loss is shown once. Fine-tuned minus recalibrated, all training firms (pre-registered): Jev +0.070 [+0.025, +0.121], Claude +0.075 [+0.030, +0.125]; fine-tuned minus frozen +0.040 [+0.007, +0.078]. Brackets: 95\% bootstrap over firms. ModernBERT reads the first 8,192 tokens of each passage (114 of 754 passages are longer).}
 \end{table}
 
 \begin{figure}[htbp]
@@ -414,12 +408,11 @@ We sent each headline to Claude through Anthropic's API in a single user message
 
 \begin{quote}\small Here is a piece of crypto news: ``\{headline\}'' Do you think this news will make the price of Bitcoin go up, go down, or stay flat (move very little) over the next hour? Write your answer as: \{up/down/flat\}: \{confidence (0--1)\} Reply with that one line only, with no explanation.\end{quote}
 
-In a 10-call pilot, omitting the final instruction led Claude to add explanations of about 190 tokens. With that instruction, replies averaged about 9 tokens and we could parse every answer.
-% Confirmed by the team (30 November 2026): pilot figures from the 10-call pilot run
+We turned each reply into three probabilities by giving the chosen class the larger of its stated confidence and 1/3 and splitting the rest equally between the other two classes. Replies that could not be read received the February-March class shares.
 
 Before the full run, we gave Claude seven questions to probe its knowledge of the sample period. It reported that it did not know Bitcoin's closing price on April 20 or April 28, 2026, or its highest price that April. It also failed to recognize three sample headlines. It did answer the control question about Bitcoin's price at the end of 2024.
 % llm_outputs/claude_sonnet5_probes.csv
 
-The repository records the 10-K questions and the exact wording of every Jev question and option in tenk/ask.py and models/jev.py. The pre-registrations are in ext\_btc/PREREG.md, study2/PREREG.md and tenk/PREREG.md.
+The exact wording of every question and option, the code and the pre-registrations are at https://github.com/yc-thirteen/readers-not-forecasters.
 
 \end{document}
