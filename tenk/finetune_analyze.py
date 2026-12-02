@@ -132,6 +132,28 @@ def score(oof, truth, hand):
     return pd.DataFrame(out_c), pd.DataFrame(out_p)
 
 
+def recalibrated_finetuned(oof, truth):
+    """Exploratory (added after the results): the same one-step logistic correction for fine-tuned ModernBERT, fitted
+    on the out-of-fold predictions of the other four folds and applied to the fifth, against recalibrated Jev and Claude."""
+    y = truth["h1_truth"].to_numpy().astype(int)
+    fold = pd.read_parquet(HERE / "finetune_folds.parquet").set_index("adsh").loc[truth["adsh"], "fold"].to_numpy()
+    W = oof.pivot_table(index="adsh", columns=["model", "n"], values="p").loc[truth["adsh"]]
+    draws = T.boot(len(y), np.random.default_rng(T.SEED))
+    rows = []
+    for n in SIZES:
+        x, q = logit(W[("finetuned", n)].to_numpy())[:, None], np.zeros(len(y))
+        for k in range(5):
+            q[fold == k] = LogisticRegression().fit(x[fold != k], y[fold != k]).predict_proba(x[fold == k])[:, 1]
+        r = {"n": n, "log_loss": T.ll(y, q), "auroc": roc_auc_score(y, q), "calib_slope": T.calib(y, q)[1]}
+        for b in ("jev_recal", "claude_recal"):
+            pb = W[(b, n)].to_numpy()
+            f = lambda i: T.ll(y[i], q[i]) - T.ll(y[i], pb[i])
+            lo, hi = np.percentile([f(i) for i in draws], [2.5, 97.5])
+            r.update({f"minus_{b}": f(np.arange(len(y))), f"minus_{b}_low": lo, f"minus_{b}_high": hi})
+        rows.append(r)
+    return pd.DataFrame(rows)
+
+
 def main(res=None):
     res = Path(res) if res else OUT
     OUT.mkdir(parents=True, exist_ok=True)
@@ -143,9 +165,10 @@ def main(res=None):
     curve.to_csv(OUT / "curve.csv", index=False)
     paired.to_csv(OUT / "paired.csv", index=False)
     chosen.to_csv(OUT / "frozen_C.csv", index=False)
+    rf = recalibrated_finetuned(oof, truth); rf.to_csv(OUT / "extra_finetuned_recalibrated.csv", index=False)
     pd.set_option("display.width", 200)
     print(curve.round(4).to_string(index=False)); print(paired.round(4).to_string(index=False))
-    print(chosen.groupby("n")["C"].agg(list))
+    print(chosen.groupby("n")["C"].agg(list)); print(rf.round(3).to_string(index=False))
 
 
 if __name__ == "__main__":

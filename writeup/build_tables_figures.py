@@ -137,7 +137,7 @@ def figure1(d, P):
     ax.text(0.335, 1 / 3 - 0.022, "chance (one third)", color=MUTED, fontsize=7.5, ha="left")
     ax.set(xlim=(0.3, 1.0), ylim=(0.25, 1.0), xlabel="Stated probability of the chosen answer",
            ylabel="Share of answers that were right")
-    ax.set_title(f"{LABEL[1]}. Next-hour answers, May-October 2026\n(10 equal-count bins)", fontsize=9, loc="left", color=INK)
+    ax.set_title(f"{LABEL[1]}. Next-hour answers, May–October 2026\n(10 equal-count bins)", fontsize=9, loc="left", color=INK)
     style(ax)
     fig.tight_layout()
     fig.savefig(FIG / "figure1_reliability_part1.png", dpi=200)
@@ -200,7 +200,7 @@ def figure2_table2(d, P):
     ax.set_xticks(x, order, rotation=30, ha="right")
     ax.set_ylabel("Correlation of up-minus-down signal\nwith Bitcoin's return")
     ax.legend(frameon=False, fontsize=8, loc="upper right", bbox_to_anchor=(1.0, 0.86))
-    ax.set_title(f"{LABEL[2]}. The answers track the past, not the future\nMay-October 2026; lines are 95% day-bootstrap intervals",
+    ax.set_title(f"{LABEL[2]}. The answers track the past, not the future\nMay–October 2026; lines are 95% day-bootstrap intervals",
                  fontsize=9, loc="left", color=INK)
     style(ax)
     fig.tight_layout()
@@ -398,7 +398,7 @@ def table7():
         rows[-1]["all (603)"] = fmt(c.at[(m, "none"), "log_loss"])
     g = lambda k, v="pre-registered": pr.loc[(v, k)]
     d = lambda k, v="pre-registered": ci(g(k, v)["diff_log_loss"], g(k, v)["ci_low"], g(k, v)["ci_high"], 3, True)
-    note = ("Out-of-fold log loss on all 754 firms (101 holders) by the number of labelled training firms per fold; "
+    note = ("Out-of-fold log loss on all 754 firms (101 holders) by the number of labeled training firms per fold; "
             "the training subsets are nested and identical for every model. AUROC and calibration slope are for the "
             "models trained on all training firms. Raw Jev and Claude use no labels, so their log loss is shown once. "
             "Fine-tuned minus recalibrated, all training firms (pre-registered): Jev "
@@ -431,7 +431,7 @@ def figure5():
         ax.text(30 if m == "jev" else 105, v + (0.016 if m == "jev" else -0.017), lab, color=col, fontsize=6.5, va="center", ha="left")
     ax.set_xscale("log")
     ax.set_xticks(x); ax.set_xticklabels(["25", "50", "100", "200", "all (603)"]); ax.minorticks_off()
-    ax.set(xlim=(21, 700), ylim=(0, 0.85), xlabel="Labelled training firms per fold",
+    ax.set(xlim=(21, 700), ylim=(0, 0.85), xlabel="Labeled training firms per fold",
            ylabel="Out-of-fold log loss (754 firms)")
     style(ax)
     ax.legend(frameon=False, fontsize=7, loc="upper right")
