@@ -53,7 +53,7 @@ Five findings summarize the results.
 \item Across horizons from 15 minutes to 4 hours, neither general model showed forecasting skill. Their answers tracked past returns most closely when headlines reported moves that had already happened.
 \item Both general models identified crypto holders (AUROC near 0.98). Their exposure rankings performed about as well as audited holdings and improved on a word count among firms with no recorded holdings.
 \item Fine-tuning did not beat the general models in either part. Kev-4B, trained on the headlines, stayed at equal odds. ModernBERT, trained on up to about 600 labeled filings, was worse at identifying holders than Jev or Claude corrected with only 25 labels, and stayed worse when given the same correction.
-\item Jev gave answers close to Claude's on the 10-Ks, at roughly eleven times the speed and one seventieth of the cost.
+\item Jev gave answers close to Claude's on the 10-Ks, about 11 times faster and at one seventieth of the cost.
 \item Both models were overconfident in their headline forecasts, Jev more so. On the holdings question, Jev's probabilities needed more separation between likely and unlikely holders. A correction fitted on as few as 25 labeled firms improved those estimates.
 \end{itemize}
 
@@ -65,13 +65,13 @@ Jev 1.14, from TypeSafe AI, is a decision model: it reads the document and the q
 
 Jev and Claude received the same text and questions. We scored their answers the same way and used neither dataset to train the underlying models. The comparison measures the performance of the two products. Differences could reflect their size, training or response format, and the prices they charge also differ. We report ranking and probability scores separately because decisions such as sizing a position or flagging a filing at a threshold depend on the probability itself.
 
-We trained a separate open model for each task. For headlines, we used Kev, an open-source method that adds an option-scoring layer to an open language model so that it outputs one probability per option, as Jev does. Applied to the 4-billion-parameter Qwen3.5--4B and fine-tuned on February and March headlines, this gives Kev-4B (Section 3.1). For filings, we fine-tuned ModernBERT, a small open text encoder, on the audited holdings labels (Section 4.5).
+We trained a separate open model for each task. For headlines, we used Kev, an open-source method that adds an option-scoring layer to an open language model so that it outputs one probability per option, as Jev does. Applied to the 4-billion-parameter Qwen3.5-4B and fine-tuned on February and March headlines, this gives Kev-4B (Section 3.1). For filings, we fine-tuned ModernBERT, a small open text encoder, on the audited holdings labels (Section 4.5).
 
 \section{Part 1: Can the models forecast Bitcoin from news?}
 
 \subsection{Data and setup}
 
-Our sample contains all 31,669 headlines that katelabs tagged with Bitcoin from February 1 to October 31, 2026. The vendor collects English-language crypto news from about 70 outlets. We matched the headlines to one-minute Bitcoin prices from Binance.
+Our sample contains all 31,669 headlines that katelabs (2026) tagged with Bitcoin from February 1 to October 31, 2026. The vendor collects English-language crypto news from about 70 outlets. We matched the headlines to one-minute Bitcoin prices from Binance.
 % results/ext_btc/merged_coverage.csv; outlets computed from the katelabs academic file
 
 We measured returns from the first full minute after a headline reached the vendor's feed, the earliest moment a trader using it could act; we call this minute entry. We labeled Bitcoin's move over the next 15 minutes, 1 hour and 4 hours as up, flat or down. A move counted as flat if it was smaller than a fixed multiple of Bitcoin's volatility over the hour before entry, scaled to the horizon. We set the multiple once, using February and March, to put about a third of headlines in each class. The one-hour test labels remained close to that balance (35\% flat, 33\% down and 32\% up).
@@ -100,7 +100,7 @@ Training on the headline labels led Kev-4B to much the same forecast. Its one-ho
 The base rate and momentum benchmarks both scored within a thousandth of equal odds on log loss. Momentum did identify the correct class slightly more often than a random guesser (+1.1 percentage points [+0.2, +2.1]), although its log loss showed no clear improvement. That small accuracy advantage came from Bitcoin's recent price history.
 % results/ext_btc/ext_bootstrap.csv
 
-We also compared each model's accuracy with a random guesser that chose up, flat and down with the same frequencies as that model. The differences, in percentage points, were +0.5 [\textminus{}0.3, +1.1] for Jev, +0.4 [\textminus{}0.3, +1.1] for Claude and \textminus{}0.04 [\textminus{}0.7, +0.6] for Kev. As a directional signal, we subtracted the probability of down from the probability of up. Its correlation with the next hour's return was +0.016 for both Jev and Claude and \textminus{}0.009 for Kev. All three intervals included zero. The intervals are narrow enough to rule out a correlation above about 0.03 or an accuracy edge above about 1 percentage point. In a market as liquid as Bitcoin, a public headline that has already reached a news feed should carry little information about the next move, so this null is what market efficiency predicts. The more telling result is how confidently the raw models forecast anyway.
+We also compared each model's accuracy with a random guesser that chose up, flat and down with the same frequencies as that model. The differences, in percentage points, were +0.5 [\textminus{}0.3, +1.1] for Jev, +0.4 [\textminus{}0.3, +1.1] for Claude and \textminus{}0.04 [\textminus{}0.71, +0.61] for Kev-4B. As a directional signal, we subtracted the probability of down from the probability of up. Its correlation with the next hour's return was +0.016 for both Jev and Claude and \textminus{}0.009 for Kev-4B. All three intervals included zero. The intervals are narrow enough to rule out a correlation above about 0.03 or an accuracy edge above about 1 percentage point. In a market as liquid as Bitcoin, a public headline that has already reached a news feed should carry little information about the next move, so this null is what market efficiency predicts. The more telling result is how confidently the raw models forecast anyway.
 % results/ext_btc/ext_bootstrap.csv
 
 \begin{table}[htbp]
@@ -121,7 +121,7 @@ Momentum (logistic) & \makecell{1.0982\\ {\scriptsize [1.0975, 1.0989]}} & \make
 One third each (uniform) & 1.0986 & 1.0986 & 1.0986 \\
 \bottomrule
 \end{tabular}}
-\par\smallskip\parbox{\textwidth}{\scriptsize Lower is better. Brackets: 95\% day-bootstrap intervals. Corrected = temperature scaling with one temperature per model, fitted on February--March one-hour labels (Jev T = 113.3, Claude T = 91.3) and applied unchanged at all horizons. Kev-4B = Qwen3.5--4B fine-tuned on the February--March headlines and their one-hour labels, calibrated on April 1--15. Benchmarks are fitted on February--March one-hour labels. Jev gives a probability of exactly zero to the actual outcome on 39 headlines; probabilities are capped at 0.000001 before taking logs.}
+\par\smallskip\parbox{\textwidth}{\scriptsize Lower is better. Brackets: 95\% day-bootstrap intervals. Corrected = temperature scaling with one temperature per model, fitted on February--March one-hour labels (Jev T = 113.3, Claude T = 91.3) and applied unchanged at all horizons. Kev-4B = Qwen3.5-4B fine-tuned on the February--March headlines and their one-hour labels, calibrated on April 1--15. Benchmarks are fitted on February--March one-hour labels. Jev gives a probability of exactly zero to the actual outcome on 39 headlines; probabilities are capped at 0.000001 before taking logs.}
 \end{table}
 
 \subsection{Overconfident probabilities}
@@ -178,10 +178,10 @@ It also answered two descriptive questions (does the company mine crypto, does i
 
 \subsection{Checking ownership and measuring exposure}
 
-We checked ownership against standardized data from audited financial statements. Under ASU 2023--08, companies must report the crypto they own at fair value for fiscal years beginning after December 15, 2024. The SEC publishes these values in machine-readable form (XBRL). To label a firm a holder, we required both a positive year-end crypto fair value and another disclosure about its own crypto, such as gains, purchases or cost. The second requirement matters. Robinhood, for example, reported \$38.2 billion of crypto held for customers. This labels 754 of the 769 firms, 101 of them holders; the other 15 had fiscal years before the rule applied or were left unscored after manual review. Six unusual cases needed a manual ruling, and no ruling changes the main result.
+We checked ownership against standardized data from audited financial statements. Under ASU 2023-08 (Financial Accounting Standards Board, 2023), companies must report the crypto they own at fair value for fiscal years beginning after December 15, 2024. The SEC publishes these values in machine-readable form (XBRL). To label a firm a holder, we required both a positive year-end crypto fair value and another disclosure about its own crypto, such as gains, purchases or cost. The second requirement matters. Robinhood, for example, reported \$38.2 billion of crypto held for customers. This labels 754 of the 769 firms, 101 of them holders; the other 15 had fiscal years before the rule applied or were left unscored after manual review. Six unusual cases needed a manual ruling, and no ruling changes the main result.
 % results/tenk/truth_rulings.md; results/tenk/analysis/A_truth_versions.csv
 
-We checked the two exposure judgments (E1 and E2) against a market measure. A stock's Bitcoin beta estimates how much the stock moves, on average, when Bitcoin moves 1\%, after accounting for the S\&P 500. Thinly traded stocks can react with a delay, so we included both the current and previous day's Bitcoin returns (a Dimson beta). We measured Bitcoin at the 4 p.m. New York stock market close and obtained daily stock returns from Compustat through WRDS. We kept 561 firms with at least 100 trading days after filing through October 31, 2026, and a beta standard error of at most 0.5.
+We checked the two exposure judgments (E1 and E2) against a market measure. A stock's Bitcoin beta estimates how much the stock moves, on average, when Bitcoin moves 1\%, after accounting for the S\&P 500. Thinly traded stocks can react with a delay, so we included both the current and previous day's Bitcoin returns (a Dimson beta; Dimson, 1979). We measured Bitcoin at the 4 p.m. New York stock market close and obtained daily stock returns from Compustat through WRDS. We kept 561 firms with at least 100 trading days after filing through October 31, 2026, and a beta standard error of at most 0.5.
 % results/tenk/beta_summary.md
 
 We compared the models with a word count (crypto terms per 10,000 words in the full 10-K), the firm's industry, and its holdings ratio (crypto holdings divided by market value).
@@ -291,9 +291,10 @@ Our holdings labels miss some firms that report crypto under company-specific ta
 
 A headline that reports a price move can tell a model which way Bitcoin just went. Across our tests, neither the general models nor the fine-tuned model turned that information into useful forecasts. Annual reports gave the models a question they could answer from the text. Both general models ranked firms by crypto ownership and Bitcoin exposure, and both outperformed the smaller fine-tuned model on ownership after calibration. On the filings, Jev delivered rankings close to Claude's at about one seventieth of the cost. Analysts screening large numbers of filings could use those rankings directly. Decisions that depend on the probability itself benefit from a correction fitted on labeled firms.
 
+\clearpage
 \section*{Acknowledgments}
 
-We thank Aleksandr Senkevich for providing the February to October 2026 academic file from the katelabs crypto news dataset (Senkevich 2026, SSRN 7669918). We used the data under a CC BY-NC 4.0 license.
+We thank Aleksandr Senkevich for providing the February to October 2026 academic file from the katelabs crypto news dataset (Senkevich, 2026). We used the data under a CC BY-NC 4.0 license.
 
 \FloatBarrier
 
@@ -301,10 +302,10 @@ We thank Aleksandr Senkevich for providing the February to October 2026 academic
 \begin{description}[leftmargin=1.5em,labelindent=0pt,itemsep=0.3em]
 \item[] Bybee, J. L. (2023). The Ghost in the Machine: Generating Beliefs with Large Language Models. Working paper.
 \item[] Dimson, E. (1979). Risk measurement when shares are subject to infrequent trading. Journal of Financial Economics, 7(2), 197--226.
-\item[] Financial Accounting Standards Board (2023). Accounting Standards Update 2023--08, Intangibles - Goodwill and Other - Crypto Assets (Subtopic 350--60): Accounting for and Disclosure of Crypto Assets.
+\item[] Financial Accounting Standards Board (2023). Accounting Standards Update 2023-08, Intangibles---Goodwill and Other---Crypto Assets (Subtopic 350-60): Accounting for and Disclosure of Crypto Assets.
 \item[] Hassan, T. A., Hollander, S., van Lent, L., and Tahoun, A. (2019). Firm-level political risk: Measurement and effects. Quarterly Journal of Economics, 134(4), 2135--2202.
 \item[] katelabs (2026). crypto-news-scored dataset, Hugging Face, CC BY-NC 4.0.
-\item[] Kim, A. G., Muhn, M., and Nikolaev, V. V. (2023). From Transcripts to Insights: Uncovering Corporate Risks Using Generative AI. arXiv:2310.17721; Becker Friedman Institute Working Paper 2023--132.
+\item[] Kim, A. G., Muhn, M., and Nikolaev, V. V. (2023). From Transcripts to Insights: Uncovering Corporate Risks Using Generative AI. arXiv:2310.17721; Becker Friedman Institute Working Paper 2023-132.
 \item[] Newey, W. K., and West, K. D. (1987). A simple, positive semi-definite, heteroskedasticity and autocorrelation consistent covariance matrix. Econometrica, 55(3), 703--708.
 \item[] Sautner, Z., van Lent, L., Vilkov, G., and Zhang, R. (2023). Firm-level climate change exposure. Journal of Finance, 78(3), 1449--1498.
 \item[] Senkevich, A. (2026). The flow, not the headline: Point-in-time LLM sentiment and the cross-section of cryptocurrency returns. SSRN Working Paper 7669918.
@@ -327,7 +328,7 @@ Jev & \makecell{+0.51\\ {\scriptsize [+0.41, +0.61]}} & 4.7 & \makecell{+0.05\\ 
 Claude & \makecell{+0.53\\ {\scriptsize [+0.45, +0.63]}} & 5.1 & \makecell{+0.06\\ {\scriptsize [\textminus{}0.08, +0.18]}} & 0.88 & 0.47 \\
 \bottomrule
 \end{tabular}}
-\par\smallskip\parbox{\textwidth}{\scriptsize Index = (up answers - down answers) / (up + down) per day. Correlations with 10-day block-bootstrap 95\% intervals; t = Newey-West t-statistic (5 lags; 10 for 7 days).}
+\par\smallskip\parbox{\textwidth}{\scriptsize Index = (up answers $-$ down answers) / (up + down) per day. Correlations with 10-day block-bootstrap 95\% intervals; t = Newey-West (1987) t-statistic (5 lags; 10 for 7 days).}
 \end{table}
 
 \begin{table}[htbp]
@@ -345,7 +346,7 @@ Vendor label: reactive (robustness) & 16,507 & \makecell{+0.29\\ {\scriptsize [+
 Vendor label: proactive (robustness) & 4,198 & \makecell{+0.08\\ {\scriptsize [+0.03, +0.12]}} & \makecell{+0.08\\ {\scriptsize [+0.04, +0.11]}} \\
 \bottomrule
 \end{tabular}}
-\par\smallskip\parbox{\textwidth}{\scriptsize Brackets: 95\% day-bootstrap intervals. The first two rows split headlines by Jev's own yes/no answer to `does the headline report a price move that has already happened?', so for Jev the split is partly circular; the last two rows use the vendor's point-in-time reactive/proactive label instead, which no model in this study produced.}
+\par\smallskip\parbox{\textwidth}{\scriptsize Brackets: 95\% day-bootstrap intervals. The first two rows split headlines by Jev's own yes/no answer to ``does the headline report a price move that has already happened?'', so for Jev the split is partly circular; the last two rows use the vendor's point-in-time reactive/proactive label instead, which no model in this study produced.}
 \end{table}
 
 \begin{table}[htbp]
