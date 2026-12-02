@@ -34,10 +34,6 @@
 \begin{document}
 \maketitle
 
-\begin{abstract}
-Can a model read financial news accurately enough to forecast a price move? We compared Jev, which assigns probabilities to fixed answer options, with Claude Sonnet 5, which writes its answers. We first studied 31,669 crypto headlines. Across 184 out-of-sample days, neither model gained a meaningful forecasting advantage over assigning equal odds to each Bitcoin price move, even after recalibration. The result held from 15 minutes to 4 hours and for a 4-billion-parameter model fine-tuned on our headlines. Both Jev and Claude tracked the previous day's return, especially when a headline described a move that had already happened. We then gave both models crypto passages from 769 annual reports (10-Ks) filed in 2026, with company names masked. Both distinguished crypto holders from other firms with an AUROC of 0.98 against labels drawn from audited statements. Their rankings of Bitcoin exposure correlated with each stock's Bitcoin beta about as strongly as audited holdings did. Among firms with no recorded holdings, both outperformed a word count. On the filings, Jev gave answers close to Claude's at about one seventieth of the cost and eleven times the speed. Its raw probabilities needed recalibration, but a correction fitted on just 25 labeled firms outperformed a smaller open model fine-tuned on all 603 training firms.
-% results/ext_btc/table1_forecasting.csv; results/tenk/RESULTS.md
-\end{abstract}
 
 \section{Introduction}
 
